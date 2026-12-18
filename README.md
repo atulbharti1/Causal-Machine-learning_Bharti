@@ -58,12 +58,18 @@ Without uv, the same packages can be installed with pip:
 pip install -r requirements.txt
 ```
 
-The report is built with [Quarto](https://quarto.org) and needs a LaTeX
-distribution, which Quarto can install:
+The report is built with [Quarto](https://quarto.org), which uv cannot
+install. Install it separately first (on macOS: `brew install --cask quarto`,
+or download the installer from quarto.org), then install a LaTeX distribution
+and the two LaTeX packages the report uses beyond the TinyTeX defaults:
 
 ```bash
 quarto install tinytex
+tlmgr install caption etoolbox
 ```
+
+If `tlmgr` is not found, open a new terminal after installing TinyTeX so it is
+on the path.
 
 ## Running
 
@@ -81,17 +87,72 @@ The notebook can also be opened in VS Code or Jupyter and run cell by cell.
 By default (`RUN_SIMULATION = False` in the first cell), the notebook reads
 the saved results in `results/` and runs in under a minute. To rerun the full
 Monte Carlo study from scratch, set `RUN_SIMULATION = True`. This takes about
-3.5 hours on a laptop with two CPU cores and reproduces the saved files
-exactly, because every random draw uses a fixed seed.
+3.5 hours on a laptop with two CPU cores. Every random draw uses a fixed
+seed, so a rerun reproduces the saved files: all estimators match exactly,
+except the lasso rows, which can differ in the fifth decimal place because the
+lasso classifier's solver was seeded only after the saved results were
+generated. No table entry changes.
 
-**2. Build the report.**
+**2. Build the report.** With Quarto installed (see Setup):
 
 ```bash
 uv run quarto render final_report.qmd
 ```
 
-This creates `final_report.pdf` from the tables and figures in
+`uv run` makes Quarto use the project's Python environment for the two
+table-building cells. If you installed with pip instead, activate that
+environment and run `quarto render final_report.qmd` directly. Either way,
+this creates `final_report.pdf` from the tables and figures in
 `report_assets/`.
+
+### Tested with
+
+macOS and Linux, Python 3.12 and 3.13, with the package versions in
+`uv.lock`. The notebook runs on a CPU; no GPU is needed.
+
+### Checking that it worked
+
+After step 1, `report_assets/` should contain `table1.csv`, `table1.png`,
+`table2.csv`, `overlap_summary.csv`, `figure1.pdf`, `figure1.png`,
+`nn_architecture.pdf` and `nn_architecture.png`. Two quick checks against the
+report:
+
+- The notebook prints `True ATT at baseline overlap: 1.080`.
+- In Table 1, `DML-DiD (lasso)` has coverage 0.918; in Table 2, the Riesz head
+  has coverage 0.855.
+
+After step 2, `final_report.pdf` has five pages of text, followed by the
+references.
+
+### Testing the full rerun quickly
+
+To check the from-scratch path without waiting 3.5 hours, temporarily set in
+the first cell of the notebook:
+
+```python
+RUN_SIMULATION = True
+RESULTS_DIR = "results_test"
+N_REPS_MAIN = 2
+N_REPS_OVERLAP = 2
+N_REPS_NETS = 1
+N_REPS_WEIGHTS = 1
+```
+
+and run the notebook (about one minute). It writes fresh results to
+`results_test/` and leaves the saved results in `results/` untouched. Restore
+the original values afterwards.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `uv: command not found` | Install uv: `brew install uv` (macOS) or see the [uv docs](https://docs.astral.sh/uv/) |
+| Warning that `VIRTUAL_ENV` does not match the project environment | Another environment is active; run `deactivate` (or `conda deactivate`) first. uv uses this project's `.venv` either way |
+| `quarto: command not found` | Install Quarto separately (`brew install --cask quarto`); uv cannot install it |
+| LaTeX error about `caption.sty` or `etoolbox.sty` | `tlmgr install caption etoolbox`, then render again |
+| `tlmgr: command not found` | Open a new terminal after `quarto install tinytex` |
+| VS Code asks for a kernel or uses the wrong Python | Select Kernel → Python Environments → `.venv` in this folder, then Restart and Run All |
+| `FileNotFoundError` for `report_assets/...` when rendering | Run the notebook (step 1) before building the report |
 
 ## What the notebook contains
 

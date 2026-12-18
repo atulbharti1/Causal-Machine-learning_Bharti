@@ -18,7 +18,6 @@ format:
       text: |
         \usepackage{booktabs}
         \usepackage{etoolbox}
-        \usepackage{needspace}
         \AtBeginEnvironment{Shaded}{\small}
         \usepackage{amsmath}
         \usepackage[font=small,labelfont=bf]{caption}
@@ -265,7 +264,7 @@ collapses to 37%; the regularized network is hardly affected (89%).^[Design and 
 which are also evaluated. Using only the other 340 seeds changes coverage by
 at most two percentage points (e.g., 90.9% instead of 91.8% for lasso).]
 
-![Weak overlap costs every estimator precision, but only estimated nuisances lose validity: the oracle keeps 95% coverage, lasso falls to 70%, the Riesz head stays near nominal. Replications per level: 500 (lasso, oracle), 200 (networks).](report_assets/figure1.pdf){#fig-overlap width=80%}
+![Weak overlap costs every estimator precision, but only estimated nuisances lose validity: the oracle keeps 95% coverage, lasso falls to 70%, the Riesz head keeps 85.5--92.5% coverage. Replications per level: 500 (lasso, oracle), 200 (networks).](report_assets/figure1.pdf){#fig-overlap width=80%}
 
 **Weak overlap.** As $\gamma$ rises from 0.5 to 3 (@fig-overlap), the
 median largest control weight grows from about 8 to 60. The oracle's RMSE
