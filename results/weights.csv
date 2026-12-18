@@ -1,0 +1,31 @@
+seed,weights,cv,log_corr
+0,True,4.281995291033479,1.0
+0,"Shared net, propensity head (Dragonnet-style)",2.2682625693208345,0.8629642090480114
+0,"Shared net, Riesz head (RieszNet-style)",4.963218127815121,0.5264839848995478
+1,True,4.605552409519413,1.0
+1,"Shared net, propensity head (Dragonnet-style)",2.5566050913296676,0.8831186201138201
+1,"Shared net, Riesz head (RieszNet-style)",6.47186164597986,0.37606715418706826
+2,True,2.712146437780071,1.0
+2,"Shared net, propensity head (Dragonnet-style)",1.7338853675658237,0.8648127909082967
+2,"Shared net, Riesz head (RieszNet-style)",6.090632131207125,0.36943836763791915
+3,True,3.3876409083572856,1.0
+3,"Shared net, propensity head (Dragonnet-style)",5.589120827649302,0.9165689945209298
+3,"Shared net, Riesz head (RieszNet-style)",4.860713391059999,0.4665065269764728
+4,True,6.399363617623485,1.0
+4,"Shared net, propensity head (Dragonnet-style)",2.623577586574649,0.8843754878642216
+4,"Shared net, Riesz head (RieszNet-style)",6.646629433777805,0.4263148368697549
+5,True,3.4140851168578896,1.0
+5,"Shared net, propensity head (Dragonnet-style)",2.4479678707608117,0.8411162837751304
+5,"Shared net, Riesz head (RieszNet-style)",6.358962423300028,0.31853863237676905
+6,True,3.9667328430233897,1.0
+6,"Shared net, propensity head (Dragonnet-style)",2.7480107011603407,0.8914476559464529
+6,"Shared net, Riesz head (RieszNet-style)",6.7931925662991635,0.39035518771476146
+7,True,6.109752430504674,1.0
+7,"Shared net, propensity head (Dragonnet-style)",2.726763369584627,0.8856335517223303
+7,"Shared net, Riesz head (RieszNet-style)",5.37296675251526,0.43132588783783954
+8,True,4.874554542920744,1.0
+8,"Shared net, propensity head (Dragonnet-style)",2.751340828058927,0.9065998763666403
+8,"Shared net, Riesz head (RieszNet-style)",6.397009490681801,0.4492690334881906
+9,True,5.976009648772675,1.0
+9,"Shared net, propensity head (Dragonnet-style)",2.506706650850791,0.8906786310952252
+9,"Shared net, Riesz head (RieszNet-style)",6.139599001582563,0.5033153164638012

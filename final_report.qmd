@@ -1,0 +1,317 @@
+---
+title: "Debiased Difference-in-Differences"
+subtitle: "Orthogonal scores, cross-fitting and learned weights under weak overlap"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    number-sections: true
+    fontsize: 11pt
+    geometry: margin=2.5cm
+    linkcolor: blue
+    citecolor: blue
+    urlcolor: blue
+    fig-pos: "t"
+    tbl-pos: "t"
+    keep-tex: false
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{etoolbox}
+        \usepackage{needspace}
+        \AtBeginEnvironment{Shaded}{\small}
+        \usepackage{amsmath}
+        \usepackage[font=small,labelfont=bf]{caption}
+        \setlength{\abovecaptionskip}{4pt}
+        \makeatletter
+        \renewcommand{\maketitle}{%
+          \begin{center}
+          {\LARGE Debiased Difference-in-Differences\par}
+          \vspace{0.4em}
+          {\large Orthogonal scores, cross-fitting and learned weights under weak overlap\par}
+          \vspace{0.8em}
+          {\large Atul Bharti\par}
+          \vspace{0.5em}
+          Causal Machine Learning (GRAD-E1487), Hertie School\par
+          \vspace{0.2em}
+          \href{mailto:A.Bharti@students.hertie-school.org}{\texttt{A.Bharti@students.hertie-school.org}}\par
+          \vspace{0.2em}
+          \url{https://github.com/atulbharti1/Causal-Machine-learning_Bharti.git}\par
+          \vspace{0.6em}
+          December 2026
+          \end{center}}
+        \makeatother
+jupyter: python3
+execute:
+  echo: false
+  warning: false
+abstract: |
+  Difference-in-differences (DiD) is often credible only after adjusting for
+  covariates that affect trends and treatment in nonlinear ways. This tutorial
+  shows how double/debiased machine learning (DML) estimates the average
+  treatment effect on the treated in this setting, and where it fails. The
+  doubly robust DiD estimator is a Neyman-orthogonal score whose bias is the
+  product of the two nuisance errors, divided by one minus the propensity
+  score. In a Monte Carlo study, DML-DiD with cross-fitting achieves close to
+  95% coverage where linear adjustment and machine learning plug-ins fail, but
+  its coverage falls as overlap weakens. Of two neural networks with a shared
+  representation, the one that learns the weights directly with a Riesz loss
+  remains biased but keeps standard errors that match the true uncertainty.
+bibliography: references.bib
+csl: apa.csl
+link-citations: true
+crossref:
+  eq-prefix: ""
+---
+
+
+```{python}
+import pandas as pd
+from IPython.display import Markdown
+
+
+def show_table(path, rename=None, digits=3):
+    """Read a CSV saved by the notebook and show it as a booktabs table."""
+    df = pd.read_csv(path).rename(columns=rename or {})
+    cols = "l" + "r" * (df.shape[1] - 1)
+    lines = [r"{\small", r"\begin{tabular}{" + cols + "}", r"\toprule",
+             " & ".join(df.columns) + r" \\", r"\midrule"]
+    for _, row in df.iterrows():
+        cells = [str(row.iloc[0])] + [
+            "--" if pd.isna(v) else f"{v:.{digits}f}" for v in row.iloc[1:]]
+        lines.append(" & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}}"]
+    return Markdown("```{=latex}\n" + "\n".join(lines) + "\n```")
+```
+
+# Introduction
+
+Difference-in-differences (DiD) compares outcome changes of treated and
+untreated units, which is valid only if both groups would have followed the
+same trend without the programme (parallel trends). This is often hard to
+defend, because programmes target places that may have been on a different
+path anyway. A common solution is to require
+parallel trends only among units with similar covariates $X$, which requires
+modelling how untreated outcomes change with $X$ and how $X$ predicts
+treatment. If these relationships are nonlinear, linear models are biased, and
+plugging machine learning (ML) predictions into standard formulas introduces a
+different bias.
+
+This paper examines how double/debiased machine learning (DML)
+[@chernozhukov2018] solves this problem for DiD, and where it fails. First, the doubly robust DiD estimator of @santanna2020 is the
+DML estimator of the average treatment effect on the treated (ATT) applied to
+outcome changes [see also @chang2020]. Second, its bias is the product of the
+errors in the two nuisance models divided by one minus the propensity score, so
+weak overlap turns small errors into a large bias. Third, learning the control
+weights directly with a Riesz loss [@chernozhukov2022] does not remove this
+bias, but it produces standard errors that reflect the true uncertainty.
+
+# Setting and identification {#sec-setting}
+
+Units are observed before ($t = 0$) and after ($t = 1$) a programme. For unit
+$i$, $D_i \in \{0, 1\}$ indicates treatment, $X_i$ are pre-treatment
+covariates, and $\Delta Y_i = Y_{i1} - Y_{i0}$ is the change in the outcome.
+With potential outcomes $Y_t(d)$, the target is the ATT,
+$\tau = \mathbb{E}[Y_1(1) - Y_1(0) \mid D = 1]$. Identification requires
+(A1) no anticipation, $Y_0 = Y_0(0)$;
+(A2) conditional parallel trends,
+$\mathbb{E}[\Delta Y(0) \mid X, D = 1] = \mathbb{E}[\Delta Y(0) \mid X, D = 0]$;
+and (A3) overlap, $\pi = P(D = 1) > 0$ and
+$p(X) = P(D = 1 \mid X) \le 1 - \varepsilon$ for some $\varepsilon > 0$.
+Under (A1)--(A3), $\tau = \mathbb{E}[\Delta Y - m(X) \mid D = 1]$, where
+$m(X) = \mathbb{E}[\Delta Y \mid X, D = 0]$ is the trend of untreated units.
+The nuisance functions $m$ and $p$ must be estimated to recover $\tau$.
+
+# Estimation {#sec-estimation}
+
+**Three estimators.** Outcome regression [@heckman1997] uses the estimated
+untreated trend as the counterfactual for the treated,
+$\tau_{\mathrm{OR}} = \mathbb{E}[\Delta Y - m(X) \mid D = 1]$. Inverse
+probability weighting [@abadie2005] reweights untreated units to look like the
+treated. The doubly robust estimator [@santanna2020] combines both, with
+control weight $w(X) = p(X)/(1 - p(X))$:
+$$
+\tau = \mathbb{E}\Big[\Big(\frac{D}{\pi} - \frac{w(X)(1 - D)}{\pi}\Big)
+\big(\Delta Y - m(X)\big)\Big].
+$$ {#eq-dr}
+It is consistent if at least one model is correct [@bang2005], but linear
+models get both wrong when trends and selection are nonlinear.
+
+**The orthogonal score and its bias.** Plugging an ML estimate $\hat m$ into
+$\tau_{\mathrm{OR}}$ adds the error $\mathbb{E}_n[m(X) - \hat m(X) \mid D = 1]$.
+Because ML methods are regularized, this error shrinks more slowly than
+$n^{-1/2}$ and confidence intervals become too narrow
+[@chernozhukov2018, Section 1]. DML instead uses a Neyman-orthogonal score.
+For the ATT, the DML score [@chernozhukov2018, eq. 5.4] with $Y$ replaced by
+$\Delta Y$ is exactly the moment behind (@eq-dr):
+$$
+\psi(W; \tau, m, p) = \Big(\frac{D}{\pi}
+- \frac{p(X)(1 - D)}{\pi(1 - p(X))}\Big)\big(\Delta Y - m(X)\big)
+- \frac{D}{\pi}\,\tau.
+$$ {#eq-score}
+Conditioning on $X$ and evaluating the score at estimated nuisances gives
+$$
+\mathbb{E}[\psi(W; \tau, \hat m, \hat p)]
+= \frac{1}{\pi}\,\mathbb{E}\Big[\frac{\big(p(X) - \hat p(X)\big)
+\big(m(X) - \hat m(X)\big)}{1 - \hat p(X)}\Big].
+$$ {#eq-bias}
+The bias is zero if either model is correct and, as a product of two errors,
+small even when each error is moderate: it is $o(n^{-1/2})$ if both nuisances
+converge faster than $n^{-1/4}$, which many ML methods attain, including deep
+neural networks [@farrell2021]. The factor $1/(1 - \hat p)$, however, enlarges
+it where overlap is weak.
+
+**Cross-fitting.** Orthogonality does not prevent overfitting: a model that
+predicts the observations it was trained on has errors correlated with their
+noise. Cross-fitting splits the sample into $K$ folds, fits the nuisances on
+$K - 1$ folds and evaluates (@eq-score) on the remaining fold
+[@chernozhukov2018, Section 3]. Given the cross-fitted nuisances, the
+estimator takes only a few lines (@lst-drdid).
+
+```{python}
+#| lst-label: lst-drdid
+#| lst-cap: "The DML-DiD estimator: treated residuals minus weighted control residuals, with the standard error from the influence function."
+#| echo: true
+#| eval: false
+def dr_did(d, dy, m_hat, p_hat):
+    """DML ATT score (2) on dY; SE from the estimated influence function."""
+    r = dy - m_hat
+    w = p_hat / (1 - p_hat) * (1 - d)
+    treat_term = np.sum(d * r) / np.sum(d)
+    ctrl_term = np.sum(w * r) / np.sum(w)
+    est = treat_term - ctrl_term
+    psi = (d / d.mean() * (r - treat_term)
+           - w / w.mean() * (r - ctrl_term))
+    return est, psi.std(ddof=1) / np.sqrt(len(d))
+```
+
+# Learning the weights with neural networks {#sec-nets}
+
+The control weight $w$ is the Riesz representer of the ATT: the function with
+$\mathbb{E}[(1 - D)\,w(X) f(X)] = \mathbb{E}[D f(X)]$ for every $f$. Instead of
+estimating $\hat p$ and computing $\hat p/(1 - \hat p)$, which magnifies errors
+where $\hat p$ is close to one, automatic debiasing [@chernozhukov2022]
+estimates $w$ directly by minimizing the Riesz loss
+$$
+\mathcal{L}(\alpha) = \mathbb{E}\big[(1 - D)\,\alpha(X)^2 - 2D\,\alpha(X)\big],
+$$ {#eq-riesz}
+whose minimizer is $\alpha = p/(1 - p)$. Where untreated units are rare, this
+loss rewards ever larger weights, so a small ridge penalty
+$0.02\,\mathbb{E}[\alpha^2]$ is added [cf. @su2020].^[For units with
+covariates $X$, the penalized loss is $(1 - p)\alpha^2 - 2p\alpha + 0.02\,\alpha^2$.
+Its minimizer is $\alpha = p/(1 - p + 0.02)$: almost the true weight, but never
+larger than $1/0.02 = 50$.]
+
+![Both networks share the body and the outcome head; they differ only in whether the second head learns a propensity score that is inverted, or the weight directly.](report_assets/nn_architecture.pdf){#fig-arch width=80%}
+
+@fig-arch shows the network. Two hidden layers of 128 ELU units learn one
+representation of $X$ for both nuisances.^[The width of 128 units is a
+standard choice and was not tuned. With about 17,500 parameters and roughly
+1,300 training units per fold, the network is already flexible; weight decay,
+early stopping and cross-fitting control overfitting. Both versions share the
+architecture, so their differences come from the loss, not network size.] The outcome head predicts $\hat m(X)$ and is trained by squared error on
+untreated units only. In the Dragonnet-style version [@shi2019], the second
+head is trained by cross-entropy to predict $D$ and its output is inverted to
+$\hat p/(1 - \hat p)$. In the RieszNet-style version [@chernozhukov2022], its
+softplus output is the weight itself, trained with the penalized loss
+(@eq-riesz). Both use Adam [@kingma2015] (learning rate $10^{-3}$,
+weight decay $10^{-4}$, batches of 256), early stopping on a 20% validation
+split (patience 25) and cross-fitting with $K = 5$, and enter (@eq-score);
+learned weights are capped at 99.
+
+# Simulation design {#sec-design}
+
+Each sample has $n = 2{,}000$ units with $X \sim N(0, I_5)$. Treatment and
+trends depend on the same nonlinear features:
+$$
+\begin{aligned}
+p(X) &= \mathrm{logit}^{-1}\big(\gamma\,[-0.2 + 0.5X_1 + X_1X_3
++ 0.8\,\mathbf{1}\{X_4 > 0.5\} - 0.6X_2^2]\big),\\
+m(X) &= 1 + 0.75X_1 + X_1X_3 + \mathbf{1}\{X_4 > 0.5\} + 0.5X_2^2,
+\qquad \tau(X) = 1 + 0.5X_1 ,
+\end{aligned}
+$$
+with $Y_0 = a + \varepsilon_0$, $Y_1 = a + m(X) + D\,\tau(X) + \varepsilon_1$,
+unit effect $a = D + 0.5X_5 + \eta$ and $\eta, \varepsilon_0, \varepsilon_1
+\sim N(0, 1)$. A larger $\gamma$ weakens overlap. At the baseline
+$\gamma = 0.75$, 42% of units are treated and the true ATT is 1.080. The
+baseline study compares eleven estimators over 400 replications. The overlap
+study raises $\gamma$ from 0.5 to 3, with 500 replications per level for lasso
+DML-DiD and an oracle that uses the true $m$ and $p$,^[The oracle is the best
+any DML-DiD estimator can do, so it separates problems caused by the data from
+problems caused by estimating the nuisances.] and 200 for the networks.
+Propensities are clipped to $[0.01, 0.99]$. Performance is measured by bias,
+standard deviation (SD), mean standard error (SE), RMSE and 95% coverage.
+
+# Results {#sec-results}
+
+```{python}
+#| label: tbl-table1
+#| tbl-cap: "Only the orthogonal score with cross-fitting gives near-nominal coverage. Baseline overlap ($\\gamma = 0.75$), 400 replications; Monte Carlo SE of coverage about 0.011."
+show_table("report_assets/table1.csv")
+```
+
+**Baseline overlap.** In @tbl-table1, naive DiD is biased by 0.56, about
+half the true effect. TWFE and linear doubly robust DiD remain biased (0.24
+and 0.32): both of their models miss the same nonlinear terms, so double
+robustness cannot help. Outcome regression with boosting reduces the bias to
+0.12, but its SE (0.058) understates the SD (0.082), so coverage is only 46%.
+With the orthogonal score and cross-fitting, coverage rises to 92% (lasso)
+and 91% (neural network), with SEs that match the SDs. The remaining gap to
+95% is the product term in (@eq-bias), larger for boosting and the random
+forest (87% and 84%). Without cross-fitting, the random
+forest nearly memorizes its training data, its SE falls to 0.063, and coverage
+collapses to 37%; the regularized network is hardly affected (89%).^[Design and learner settings were chosen in pilot runs on seeds 0--59,
+which are also evaluated. Using only the other 340 seeds changes coverage by
+at most two percentage points (e.g., 90.9% instead of 91.8% for lasso).]
+
+![Weak overlap costs every estimator precision, but only estimated nuisances lose validity: the oracle keeps 95% coverage, lasso falls to 70%, the Riesz head stays near nominal. Replications per level: 500 (lasso, oracle), 200 (networks).](report_assets/figure1.pdf){#fig-overlap width=80%}
+
+**Weak overlap.** As $\gamma$ rises from 0.5 to 3 (@fig-overlap), the
+median largest control weight grows from about 8 to 60. The oracle's RMSE
+triples (0.07 to 0.21) but its coverage stays at 94--95%, a loss of precision
+caused by the data. With estimated nuisances, validity is lost as
+well: the bias of lasso DML-DiD grows from 0.03 to 0.24, larger than its SD
+(0.215), and coverage falls from 94% to 70%, as (@eq-bias) predicts.
+
+```{python}
+#| label: tbl-table2
+#| tbl-cap: "Learning the weights directly does not reduce bias, but keeps standard errors honest. Results at $\\gamma = 3$; CV is the coefficient of variation of the control weights and Log-corr. their correlation with the true weights on the log scale (10 samples)."
+show_table("report_assets/table2.csv",
+           rename={"Log-corr. with true weights": "Log-corr."})
+```
+
+**Learned weights.** Neither network fixes this bias (@tbl-table2): both
+are biased by about 0.24, like lasso, but their SEs differ in honesty. The ratio of SE to SD is 0.80 for the propensity head, 0.88 for lasso
+and 0.98 for the Riesz head, and coverage follows the same order (54.5%,
+70.4%, 85.5%). The propensity head's weights track the true ones (log-corr.
+0.88) but are too smooth (CV 2.80 against 4.57), so its SE is too small. The
+Riesz head's weights are less accurate (0.43) but dispersed enough (6.01).
+The Riesz loss thus did not learn better weights; it avoided understating
+their spread, at the cost of 70% wider intervals.
+
+# Discussion and conclusion {#sec-discussion}
+
+**Which method when.** With nonlinear trends or selection, covariates
+should enter through the orthogonal score (@eq-score), not through linear
+models or plug-in ML. Cross-fitting should be the default: it is essential
+for learners that memorize the data and costs little for stable ones, which
+reconciles @chernozhukov2018 with @shi2019 and @chen2022. Overlap can be
+checked first: propensities near one and a few dominating weights signal that
+DML-DiD intervals will be too optimistic. In that case, learning
+the weights with a Riesz loss restores honest SEs at the cost of wider
+intervals, while trimming [@crump2009], overlap weights [@li2019] and
+balancing weights [@wang2020] change the estimand. No method can relax (A2)
+itself [@roth2023].
+
+**Limitations and future work.** The evidence comes from one design with
+five covariates, and the networks are simplified, untuned versions of the published methods. Three directions follow:
+choosing the ridge penalty by cross-validation, since it sets the Riesz head's
+bias--precision trade-off; recalibrating the propensity head's weight
+dispersion to correct its SE; and high-dimensional designs, where shared
+representations might also improve accuracy.
+
+# References {.unnumbered}
+
+::: {#refs}
+:::

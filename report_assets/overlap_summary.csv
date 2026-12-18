@@ -1,0 +1,21 @@
+gamma,estimator,bias,sd,mean_se,rmse,coverage,max_weight
+0.5,DML-DiD (lasso),0.027,0.075,0.078,0.079,0.94,8.444
+0.5,"DR, oracle nuisances",-0.003,0.069,0.073,0.07,0.954,7.044
+0.75,DML-DiD (lasso),0.043,0.09,0.088,0.1,0.916,13.702
+0.75,"DR, oracle nuisances",-0.004,0.082,0.082,0.082,0.954,12.047
+1.25,DML-DiD (lasso),0.079,0.123,0.116,0.146,0.854,27.687
+1.25,"DR, oracle nuisances",-0.006,0.113,0.107,0.113,0.946,24.584
+2.0,DML-DiD (lasso),0.151,0.173,0.15,0.23,0.752,40.203
+2.0,"DR, oracle nuisances",-0.0,0.163,0.143,0.163,0.946,37.171
+3.0,DML-DiD (lasso),0.238,0.215,0.19,0.321,0.704,59.74
+3.0,"DR, oracle nuisances",0.005,0.205,0.176,0.205,0.94,52.849
+0.5,"Shared net, propensity head (Dragonnet-style)",0.044,0.073,0.074,0.085,0.92,4.57
+0.5,"Shared net, Riesz head (RieszNet-style)",0.042,0.074,0.075,0.085,0.925,4.028
+0.75,"Shared net, propensity head (Dragonnet-style)",0.073,0.082,0.08,0.11,0.85,7.12
+0.75,"Shared net, Riesz head (RieszNet-style)",0.068,0.083,0.084,0.108,0.89,6.047
+1.25,"Shared net, propensity head (Dragonnet-style)",0.112,0.103,0.094,0.153,0.755,11.767
+1.25,"Shared net, Riesz head (RieszNet-style)",0.113,0.139,0.14,0.179,0.87,12.751
+2.0,"Shared net, propensity head (Dragonnet-style)",0.176,0.136,0.114,0.222,0.585,17.391
+2.0,"Shared net, Riesz head (RieszNet-style)",0.155,0.211,0.215,0.262,0.885,22.731
+3.0,"Shared net, propensity head (Dragonnet-style)",0.241,0.182,0.145,0.302,0.545,24.007
+3.0,"Shared net, Riesz head (RieszNet-style)",0.232,0.256,0.25,0.345,0.855,25.883

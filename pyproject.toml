@@ -1,0 +1,22 @@
+[project]
+name = "debiased-did"
+version = "1.0.0"
+description = "Debiased difference-in-differences with machine-learned nuisances: simulation study and report"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy==2.5.3",
+    "scipy==1.18.1",
+    "pandas==3.0.5",
+    "scikit-learn==1.9.1",
+    "torch==2.15.0",
+    "matplotlib==3.11.2",
+    "joblib==1.6.0",
+    "jupyter",
+    "ipykernel",
+    "nbconvert==7.18.0",
+    "matplotlib-inline",
+]
+
+[tool.uv]
+package = false

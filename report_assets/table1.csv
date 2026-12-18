@@ -1,0 +1,12 @@
+Estimator,Bias,SD,Mean SE,RMSE,Coverage
+Naive DiD,0.562,0.096,0.098,0.57,0.0
+"TWFE, linear X",0.236,0.083,0.086,0.25,0.23
+OR plug-in (boosting),0.122,0.082,0.058,0.147,0.458
+IPW (boosting),0.295,0.082,0.106,0.306,0.128
+"DR, linear",0.315,0.089,0.091,0.328,0.06
+DML-DiD (lasso),0.041,0.09,0.088,0.098,0.918
+DML-DiD (boosting),0.07,0.09,0.089,0.114,0.872
+DML-DiD (neural net),0.036,0.088,0.086,0.095,0.908
+"DR, neural net, no cross-fitting",0.036,0.082,0.073,0.09,0.89
+DML-DiD (random forest),0.091,0.095,0.094,0.132,0.84
+"DR, random forest, no cross-fitting",0.151,0.088,0.063,0.174,0.365
